@@ -1,3 +1,4 @@
+
 const cors = require('cors');
 const express = require('express');
 const pool = require('./db');
@@ -64,7 +65,9 @@ app.put('/students/:id', async (req, res, next) => {
         );
 
         if (result.rows.length === 0) {
-            return res.status(404).json({ error: 'Student not found' });
+            return res.status(404).json({
+                error: 'Student not found'
+            });
         }
 
         res.status(200).json(result.rows[0]);
@@ -84,7 +87,9 @@ app.delete('/students/:id', async (req, res, next) => {
         );
 
         if (result.rows.length === 0) {
-            return res.status(404).json({ error: 'Student not found' });
+            return res.status(404).json({
+                error: 'Student not found'
+            });
         }
 
         res.status(200).json({
@@ -147,7 +152,9 @@ app.put('/rooms/:id', async (req, res, next) => {
         );
 
         if (result.rows.length === 0) {
-            return res.status(404).json({ error: 'Room not found' });
+            return res.status(404).json({
+                error: 'Room not found'
+            });
         }
 
         res.status(200).json(result.rows[0]);
@@ -167,7 +174,9 @@ app.delete('/rooms/:id', async (req, res, next) => {
         );
 
         if (result.rows.length === 0) {
-            return res.status(404).json({ error: 'Room not found' });
+            return res.status(404).json({
+                error: 'Room not found'
+            });
         }
 
         res.status(200).json({
@@ -230,7 +239,9 @@ app.put('/complaints/:id', async (req, res, next) => {
         );
 
         if (result.rows.length === 0) {
-            return res.status(404).json({ error: 'Complaint not found' });
+            return res.status(404).json({
+                error: 'Complaint not found'
+            });
         }
 
         res.status(200).json(result.rows[0]);
@@ -250,11 +261,137 @@ app.delete('/complaints/:id', async (req, res, next) => {
         );
 
         if (result.rows.length === 0) {
-            return res.status(404).json({ error: 'Complaint not found' });
+            return res.status(404).json({
+                error: 'Complaint not found'
+            });
         }
 
         res.status(200).json({
             message: 'Complaint deleted successfully'
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
+// ================= ALLOCATIONS =================
+
+// Get all allocations
+app.get('/allocations', async (req, res, next) => {
+    try {
+        const result = await pool.query(`
+            SELECT
+                allocations.allocation_id,
+                allocations.student_id,
+                allocations.room_id,
+                TO_CHAR(allocations.allocation_date, 'YYYY-MM-DD') AS allocation_date,
+                students.name,
+                rooms.room_number
+            FROM allocations
+            JOIN students
+                ON allocations.student_id = students.student_id
+            JOIN rooms
+                ON allocations.room_id = rooms.room_id
+            ORDER BY allocations.allocation_id
+        `);
+
+        res.status(200).json(result.rows);
+    } catch (error) {
+        next(error);
+    }
+});
+
+// Add allocation
+app.post('/allocations', async (req, res, next) => {
+    try {
+        const { student_id, room_id } = req.body;
+
+        if (!student_id || !room_id) {
+            return res.status(400).json({
+                error: 'Student ID and Room ID are required'
+            });
+        }
+
+        const student = await pool.query(
+            'SELECT * FROM students WHERE student_id = $1',
+            [student_id]
+        );
+
+        if (student.rows.length === 0) {
+            return res.status(404).json({
+                error: 'Student not found'
+            });
+        }
+
+        const room = await pool.query(
+            'SELECT * FROM rooms WHERE room_id = $1',
+            [room_id]
+        );
+
+        if (room.rows.length === 0) {
+            return res.status(404).json({
+                error: 'Room not found'
+            });
+        }
+
+        const allocation = await pool.query(
+            'INSERT INTO allocations (student_id, room_id) VALUES ($1, $2) RETURNING *',
+            [student_id, room_id]
+        );
+
+        res.status(201).json(allocation.rows[0]);
+    } catch (error) {
+        next(error);
+    }
+});
+
+// Update allocation
+app.put('/allocations/:id', async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const { student_id, room_id } = req.body;
+
+        if (!student_id || !room_id) {
+            return res.status(400).json({
+                error: 'Student ID and Room ID are required'
+            });
+        }
+
+        const result = await pool.query(
+            'UPDATE allocations SET student_id = $1, room_id = $2 WHERE allocation_id = $3 RETURNING *',
+            [student_id, room_id, id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({
+                error: 'Allocation not found'
+            });
+        }
+
+        res.status(200).json(result.rows[0]);
+    } catch (error) {
+        next(error);
+    }
+});
+
+// Delete allocation
+app.delete('/allocations/:id', async (req, res, next) => {
+    try {
+        const { id } = req.params;
+
+        const result = await pool.query(
+            'DELETE FROM allocations WHERE allocation_id = $1 RETURNING *',
+            [id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({
+                error: 'Allocation not found'
+            });
+        }
+
+        res.status(200).json({
+            message: 'Allocation deleted successfully'
         });
     } catch (error) {
         next(error);

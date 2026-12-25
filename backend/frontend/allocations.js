@@ -26,6 +26,17 @@ async function getAllocations() {
                     <td>${allocation.student_id}</td>
                     <td>${allocation.room_id}</td>
                     <td>${allocation.allocation_date}</td>
+                    <td>
+                        <button class="btn btn-warning btn-sm"
+                            onclick="updateAllocation(${allocation.allocation_id}, ${allocation.student_id}, ${allocation.room_id})">
+                            Update
+                        </button>
+
+                        <button class="btn btn-danger btn-sm"
+                            onclick="deleteAllocation(${allocation.allocation_id})">
+                            Delete
+                        </button>
+                    </td>
                 </tr>
             `;
         });
@@ -74,6 +85,68 @@ allocationForm.addEventListener('submit', async (event) => {
         showMessage('Server connection failed.', 'danger');
     }
 });
+
+// Update allocation
+async function updateAllocation(id, oldStudentId, oldRoomId) {
+
+    const student_id = Number(prompt('Enter new Student ID:', oldStudentId));
+    const room_id = Number(prompt('Enter new Room ID:', oldRoomId));
+
+    if (!student_id || !room_id || student_id <= 0 || room_id <= 0) {
+        alert('Please enter valid Student ID and Room ID.');
+        return;
+    }
+
+    try {
+        const response = await fetch(`${API_URL}/${id}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ student_id, room_id })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            showMessage(result.error || 'Update failed.', 'danger');
+            return;
+        }
+
+        showMessage('Allocation updated successfully!', 'success');
+        getAllocations();
+
+    } catch (error) {
+        showMessage('Server connection failed.', 'danger');
+    }
+}
+
+// Delete allocation
+async function deleteAllocation(id) {
+
+    if (!confirm('Are you sure you want to delete this allocation?')) {
+        return;
+    }
+
+    try {
+        const response = await fetch(`${API_URL}/${id}`, {
+            method: 'DELETE'
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            showMessage(result.error || 'Delete failed.', 'danger');
+            return;
+        }
+
+        showMessage('Allocation deleted successfully!', 'success');
+        getAllocations();
+
+    } catch (error) {
+        showMessage('Server connection failed.', 'danger');
+    }
+}
 
 // Load allocations when page opens
 getAllocations();
